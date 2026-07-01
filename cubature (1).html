@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cubature — Métré de tranchées</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F4F1E9; --paper-deep:#ECE7DA; --ink:#1C1B19; --ink-soft:#5B5A53;
+  --blueprint:#1F4E5F; --blueprint-deep:#143842; --blueprint-pale:#DCEAEC;
+  --safety:#D9531E; --safety-deep:#B7431A; --line:#C9C2AE;
+  --ok:#2F6B3E; --ok-bg:#E3EEE2; --bad:#B7431A; --bad-bg:#F6E4DA; --radius:3px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{background:var(--paper); color:var(--ink); font-family:'Inter',system-ui,sans-serif; font-size:14px; line-height:1.45;}
+.bp-grid{background-image:linear-gradient(rgba(31,78,95,0.06) 1px, transparent 1px),linear-gradient(90deg, rgba(31,78,95,0.06) 1px, transparent 1px); background-size:24px 24px;}
+h1,h2,h3{font-family:'Barlow Condensed',sans-serif; margin:0; letter-spacing:.01em;}
+.mono{font-family:'IBM Plex Mono',monospace; font-variant-numeric: tabular-nums;}
+.wrap{max-width:1380px; margin:0 auto; padding:18px 22px 60px;}
+
+.cartouche{border:1.5px solid var(--ink); background:#fff; display:grid; grid-template-columns:1.6fr 1px 1fr; position:relative; overflow:hidden;}
+.cartouche::before{content:"";position:absolute; inset:0; background:repeating-linear-gradient(135deg, rgba(31,78,95,0.035) 0 2px, transparent 2px 14px); pointer-events:none;}
+.cart-left{padding:18px 22px; position:relative;}
+.cart-divider{background:var(--ink);}
+.cart-right{display:grid; grid-template-columns:1fr 1fr;}
+.eyebrow{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--blueprint); font-weight:600;}
+.cart-title{font-size:40px; font-weight:800; color:var(--blueprint-deep); line-height:.95; margin-top:4px;}
+.cart-sub{font-size:13.5px; color:var(--ink-soft); margin-top:8px; max-width:48ch;}
+.cart-field{border-left:1px solid var(--line); border-bottom:1px solid var(--line); padding:10px 14px; position:relative;}
+.cart-field label{display:block; font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-soft); margin-bottom:4px;}
+.cart-field input{width:100%; border:none; background:transparent; outline:none; font-family:'Inter',sans-serif; font-size:13.5px; color:var(--ink); font-weight:600; padding:0;}
+.cart-field input::placeholder{color:#B6B2A4; font-weight:400;}
+
+.section-card{background:#fff; border:1.5px solid var(--ink); margin-top:18px;}
+.schema-top{display:flex; border-bottom:1px solid var(--line);}
+.schema-info{padding:18px 24px; flex:1 1 0; min-width:0;}
+.schema-info h2{font-size:22px; color:var(--blueprint-deep);}
+.schema-info p{color:var(--ink-soft); font-size:13px; margin:8px 0 0; max-width:56ch;}
+.schema-controls{padding:18px 20px; border-left:1px solid var(--line); display:flex; flex-direction:column; gap:10px; min-width:200px; max-width:260px;}
+.schema-controls label{display:block; font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-soft); margin-bottom:4px;}
+.schema-controls select{width:100%; font-family:'IBM Plex Mono',monospace; font-size:12px; padding:6px 8px; border:1.5px solid var(--blueprint); background:#fff; color:var(--blueprint-deep); font-weight:600; border-radius:2px;}
+.schema-meta{display:flex; flex-wrap:wrap; gap:8px; padding:10px 20px; border-bottom:1px solid var(--line); background:var(--paper);}
+.schema-meta .pill{font-family:'IBM Plex Mono',monospace; font-size:11px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:4px 10px; color:var(--ink-soft);}
+.schema-meta .pill.edit{background:var(--safety); color:#fff; border-color:var(--safety-deep); cursor:pointer; font-weight:700;}
+.schema-svg-wrap{padding:24px 20px 0; display:flex; justify-content:center; overflow-x:auto; background:#fff;}
+.schema-svg-wrap svg{max-width:100%; height:auto; display:block;}
+.legend{display:flex; flex-wrap:wrap; gap:10px 18px; padding:10px 20px 14px; border-top:1px solid var(--line); margin-top:8px;}
+.legend-item{display:flex; align-items:center; gap:7px; font-size:12px; color:var(--ink-soft);}
+.legend-swatch{width:12px; height:12px; border:1px solid rgba(0,0,0,.25); flex:none;}
+
+.toolbar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px;}
+.toolbar .grow{flex:1;}
+.toolbar .miniparam{display:flex; align-items:center; gap:6px; font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ink-soft); background:#fff; border:1.3px solid var(--line); border-radius:20px; padding:5px 12px;}
+.toolbar .miniparam input{width:46px; border:none; outline:none; font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:600; color:var(--blueprint-deep); background:transparent; text-align:center;}
+button{font-family:'Inter',sans-serif; font-weight:600; font-size:12.5px; border:1.5px solid var(--ink); background:#fff; color:var(--ink); padding:9px 14px; cursor:pointer; border-radius:var(--radius); letter-spacing:.01em; transition:background .12s ease, color .12s ease, transform .05s ease;}
+button:hover{background:var(--ink); color:#fff;}
+button:active{transform:translateY(1px);}
+button.primary{background:var(--safety); border-color:var(--safety-deep); color:#fff;}
+button.primary:hover{background:var(--safety-deep);}
+button.ghost{border-color:var(--line); color:var(--ink-soft);}
+button.ghost:hover{background:var(--ink-soft); color:#fff; border-color:var(--ink-soft);}
+button.toggle.active{background:var(--blueprint); border-color:var(--blueprint-deep); color:#fff;}
+button.small{padding:5px 10px; font-size:11.5px;}
+button.tiny{padding:3px 8px; font-size:10.5px; border-radius:12px;}
+
+.section-title{display:flex; align-items:baseline; gap:10px; margin:26px 0 8px; flex-wrap:wrap;}
+.section-title h2{font-size:21px; color:var(--blueprint-deep);}
+.section-title .desc{font-size:12px; color:var(--ink-soft);}
+
+.table-card{margin-top:8px; border:1.5px solid var(--ink); background:#fff;}
+.table-scroll{overflow-x:auto; max-width:100%;}
+table{border-collapse:collapse; width:100%; min-width:1100px;}
+thead th{position:sticky; top:0; z-index:3; background:var(--blueprint-deep); color:#fff; font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:10.5px; letter-spacing:.03em; text-transform:uppercase; padding:10px 8px; text-align:right; border-right:1px solid rgba(255,255,255,.12); white-space:nowrap;}
+thead th.txt, thead th:first-child{text-align:left;}
+thead th .u{display:block; font-weight:400; opacity:.65; text-transform:none; font-size:9.5px; margin-top:2px;}
+tbody td{padding:7px 8px; border-bottom:1px solid var(--line); border-right:1px solid #ECE8DC; text-align:right; white-space:nowrap;}
+tbody td.txt{text-align:left;}
+tbody tr:nth-child(even){background:#FBFAF6;}
+tbody tr.excluded{opacity:.4;}
+tbody tr.selected{outline:2px solid var(--safety); outline-offset:-2px;}
+tbody tr{cursor:pointer;}
+tbody td input[type="text"], tbody td input[type="number"]{width:70px; border:none; background:transparent; outline:none; font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--ink); text-align:right; padding:3px 2px; border-radius:2px;}
+tbody td input[type="text"]{text-align:left; width:100px; font-family:'Inter',sans-serif; font-weight:600;}
+tbody td input:focus{background:var(--blueprint-pale);}
+tbody td.calc{color:var(--blueprint-deep); font-family:'IBM Plex Mono',monospace; font-size:12.5px;}
+tbody td.calc.zero{color:#B6B2A4;}
+tbody td.name-cell{display:flex; align-items:center; gap:6px;}
+.badge-mini{font-family:'IBM Plex Mono',monospace; font-size:9px; background:var(--blueprint-pale); color:var(--blueprint-deep); padding:1px 6px; border-radius:8px; font-weight:700;}
+.badge-mini.ch{background:#F6E4DA; color:#B7431A;}
+td.rowop{text-align:center; white-space:nowrap;}
+td.rowop button{padding:3px 7px; font-size:11px; margin:0 2px; border-color:var(--line); color:var(--ink-soft);}
+.chk{display:flex; justify-content:center;}
+.chk input{width:16px; height:16px; accent-color:var(--blueprint);}
+.tag{display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:9.5px; padding:2px 6px; border-radius:9px; font-weight:700; letter-spacing:.03em;}
+.tag.puits{background:#EADFC8; color:#7A5B22;}
+.tag.chambre{background:#DCEAEC; color:var(--blueprint-deep);}
+tbody tr.child-row td{background:#F7F4EE; padding:5px 8px 5px 0; border-bottom:1px solid #EAE5D8; font-size:12.5px;}
+tbody tr.child-row:last-child td{border-bottom:2px solid var(--line);}
+tbody tr.child-row.sel-child{outline:2px solid var(--safety); outline-offset:-2px;}
+tbody tr.child-row{cursor:default;}
+tbody tr.child-row.clickable{cursor:pointer;}
+.child-cell{display:flex; align-items:center; gap:8px; padding-left:28px;}
+.child-tree{color:var(--line); font-size:13px; flex:none; margin-right:2px;}
+.child-type{font-family:'IBM Plex Mono',monospace; font-size:9.5px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; padding:2px 7px; border-radius:9px; flex:none;}
+.child-type.t-tuyau{background:#DCEAEC; color:var(--blueprint-deep);}
+.child-type.t-surl{background:#EADFC8; color:#7A5B22;}
+.child-type.t-chambre{background:#F6E4DA; color:#B7431A;}
+.child-dims{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ink); flex:1;}
+.child-vol{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--blueprint-deep); font-weight:600; margin-left:auto; padding-right:8px;}
+.expand-btn{background:none; border:none; cursor:pointer; font-size:11px; color:var(--ink-soft); padding:0 4px; line-height:1; transition:transform .15s;}
+.expand-btn:hover{color:var(--ink); background:none;}
+
+tfoot td{padding:9px 8px; background:var(--paper-deep); border-top:2px solid var(--ink); font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:12.5px; text-align:right; color:var(--blueprint-deep);}
+tfoot td.txt{text-align:left; color:var(--ink);} display:grid; grid-template-columns:repeat(5,1fr); gap:1px; background:var(--ink); border:1.5px solid var(--ink);}
+.synth-card{background:#fff; padding:16px 16px 14px; display:flex; flex-direction:column; gap:6px;}
+.synth-card .lbl{font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);}
+.synth-card .val{font-family:'Barlow Condensed',sans-serif; font-size:30px; font-weight:700; color:var(--blueprint-deep); line-height:1;}
+.synth-card .val .u{font-size:14px; font-weight:500; color:var(--ink-soft); margin-left:3px;}
+.synth-card .sub{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft);}
+.foison{margin-top:1px; background:#fff; border:1.5px solid var(--ink); border-top:none; padding:12px 18px; display:flex; gap:28px; flex-wrap:wrap; align-items:center;}
+.foison .lbl2{font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.06em;}
+.foison .item{font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--blueprint-deep); font-weight:600;}
+.foison .item .u{color:var(--ink-soft); font-weight:400;}
+
+footer.note{margin-top:24px; padding-top:14px; border-top:1px solid var(--line); font-size:11.5px; color:var(--ink-soft); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+
+.overlay{position:fixed; inset:0; background:rgba(20,18,15,.55); display:none; align-items:flex-start; justify-content:center; z-index:50; padding:30px 16px; overflow-y:auto;}
+.overlay.open{display:flex;}
+.modal{background:#fff; border:1.5px solid var(--ink); max-width:480px; width:100%; padding:22px;}
+.modal.wide{max-width:760px;}
+.modal h3{font-size:22px; color:var(--blueprint-deep); margin-bottom:4px;}
+.modal p.desc{font-size:12.5px; color:var(--ink-soft); margin:0 0 14px;}
+.modal label{display:block; font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:10px 0 5px;}
+.modal select, .modal input[type=text], .modal input[type=number]{width:100%; padding:8px 10px; border:1.5px solid var(--line); border-radius:2px; font-family:'Inter',sans-serif; font-size:13.5px; outline:none;}
+.modal select:focus, .modal input:focus{border-color:var(--blueprint);}
+.modal .row2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+.modal .row3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;}
+.modal .row4{display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px;}
+.modal .actions{display:flex; justify-content:flex-end; gap:10px; margin-top:20px;}
+.modal .hint2{font-size:11px; color:#9b968a; margin-top:4px;}
+.modal-section{border-top:1px solid var(--line); margin-top:18px; padding-top:14px;}
+.modal-section .sh{display:flex; align-items:center; justify-content:space-between;}
+.modal-section h4{font-size:17px; color:var(--blueprint-deep);}
+.modal-section .stip{font-size:11.5px; color:var(--ink-soft); margin:2px 0 10px;}
+.subitem{background:var(--paper); border:1px solid var(--line); border-radius:3px; padding:10px 12px; margin-top:8px; position:relative;}
+.subitem .del{position:absolute; top:7px; right:7px;}
+.mode-toggle{display:flex; gap:8px; margin-top:6px;}
+.mode-toggle button{flex:1; padding:8px; font-size:11.5px;}
+.mode-toggle button.active{background:var(--blueprint); border-color:var(--blueprint-deep); color:#fff;}
+.close-x{position:absolute; top:14px; right:14px; border:none; background:none; font-size:20px; color:var(--ink-soft); cursor:pointer; padding:2px 6px;}
+
+@media (max-width:1080px){
+  .cartouche{grid-template-columns:1fr;} .cart-divider{display:none;} .cart-right{grid-template-columns:1fr 1fr;}
+  .schema-row{grid-template-columns:1fr;} .schema-info{border-right:none; border-bottom:1px solid var(--line);}
+  .synth{grid-template-columns:repeat(2,1fr);}
+}
+@media print{ body{background:#fff;} .toolbar, .rowop, td.rowop, th:last-child{display:none !important;} button{display:none;} }
+</style>
+</head>
+<body class="bp-grid">
+<div class="wrap">
+
+  <div class="cartouche">
+    <div class="cart-left">
+      <div class="eyebrow">Métré &amp; cubature de réseaux — fouille en tranchée</div>
+      <h1 class="cart-title">CUBATURE</h1>
+      <p class="cart-sub">Calcul automatique des volumes de fouille, de matériaux et de remblaiement. Double-cliquez sur un tronçon pour régler ses paramètres, ajouter un tuyau dans la même tranchée, une surlargeur ou une chambre.</p>
+    </div>
+    <div class="cart-divider"></div>
+    <div class="cart-right">
+      <div class="cart-field"><label>Chantier</label><input id="meta-chantier" type="text" placeholder="Nom de l'opération"></div>
+      <div class="cart-field"><label>Référence</label><input id="meta-ref" type="text" placeholder="N° affaire"></div>
+      <div class="cart-field"><label>Dressé par</label><input id="meta-auteur" type="text" placeholder="Nom"></div>
+      <div class="cart-field"><label>Date</label><input id="meta-date" type="date"></div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <div class="schema-top">
+      <div class="schema-info">
+        <h2>Coupe type</h2>
+        <p>Les profondeurs saisies sont les <strong>fils d'eau</strong> (radier de la canalisation) : le fond de fouille est terrassé plus bas, de l'épaisseur du lit de pose. Chaque tuyau (diamètre extérieur) repose tangent sur le lit de pose ; toutes les cotes sont proportionnelles aux valeurs réelles du tronçon sélectionné.</p>
+      </div>
+      <div class="schema-controls">
+        <div>
+          <label>Afficher la coupe de</label>
+          <select id="schema-pick"></select>
+        </div>
+        <button class="ghost small" id="btn-export-png">⬇ Exporter en PNG</button>
+      </div>
+    </div>
+    <div class="schema-meta" id="schema-meta"></div>
+    <div class="schema-svg-wrap"><svg id="coupe" width="700" height="300" viewBox="0 0 700 300"></svg></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="section-title">
+    <h2>Tronçons de canalisation</h2>
+    <span class="desc">double-cliquez une ligne pour ouvrir ses réglages : épaisseurs, tuyau(x) additionnel(s) de la tranchée, surlargeurs, chambres rattachées</span>
+  </div>
+  <div class="toolbar">
+    <button class="primary" id="btn-add-tuyau">+ Tronçon de canalisation</button>
+    <button class="ghost" id="btn-dup">Dupliquer le dernier</button>
+    <div class="grow"></div>
+    <span class="miniparam">Tranche suivie <input type="number" id="p-profmin" step="0.1" value="0"> – <input type="number" id="p-profmax" step="0.1" value="1.3"> m</span>
+    <button class="ghost" id="btn-csv">Exporter CSV</button>
+    <button class="ghost" id="btn-print">Imprimer</button>
+  </div>
+  <div class="table-card">
+    <div class="table-scroll">
+      <table>
+        <thead><tr id="thead-row"></tr></thead>
+        <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div class="section-title">
+    <h2>Terrassements indépendants</h2>
+    <span class="desc">puits classiques ou chambres isolées, sans rattachement à un tronçon de canalisation</span>
+  </div>
+  <div class="toolbar">
+    <button id="btn-add-puits">+ Terrassement (puits)</button>
+    <button id="btn-add-chambre-indep">+ Chambre indépendante</button>
+  </div>
+  <div class="table-card">
+    <div class="table-scroll">
+      <table style="min-width:760px;">
+        <thead><tr>
+          <th class="txt">Incl.</th><th class="txt">Nom</th><th class="txt">Type</th>
+          <th>Longueur<span class="u">m</span></th><th>Largeur<span class="u">m</span></th><th>Profondeur<span class="u">m</span></th>
+          <th>Volume<span class="u">m³</span></th><th></th>
+        </tr></thead>
+        <tbody id="tbody-terr"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="synth" id="synth"></div>
+  <div class="foison" id="foison"></div>
+
+  <footer class="note">
+    <span>Profondeurs en fil d'eau, fond de fouille = fil d'eau + lit de pose. Surlargeurs et chambres ajoutent leur propre volume de fouille ; le GNT d'un tronçon est diminué du volume des chambres rattachées (structures vides, non remblayées en granulaire).</span>
+    <span>Calcul instantané, local au navigateur — aucune donnée n'est envoyée.</span>
+  </footer>
+</div>
+
+<!-- nouveau tronçon -->
+<div class="overlay" id="overlay-new">
+  <div class="modal">
+    <h3>Nouveau tronçon de canalisation</h3>
+    <p class="desc">Indiquez le matériau et le DN extérieur du tuyau posé. Les autres réglages (épaisseurs, tuyaux additionnels, surlargeurs, chambres) se font ensuite par double-clic sur la ligne.</p>
+    <div class="row2">
+      <div><label style="margin-top:0;">Matériau</label><input type="text" id="new-materiau" list="dl-materiaux" placeholder="ex. PVC"></div>
+      <div><label style="margin-top:0;">DN extérieur (mm)</label><input type="number" id="new-dn" list="dl-dn" placeholder="200"></div>
+    </div>
+    <datalist id="dl-materiaux"></datalist>
+    <datalist id="dl-dn"></datalist>
+    <div class="actions">
+      <button class="ghost" id="new-cancel">Annuler</button>
+      <button class="primary" id="new-confirm">Ajouter le tronçon</button>
+    </div>
+  </div>
+</div>
+
+<!-- éditeur de tronçon (double-clic) -->
+<div class="overlay" id="overlay-edit">
+  <div class="modal wide" id="edit-modal-body" style="position:relative;"></div>
+</div>
+
+<script>
+/* ============================================================ STATE */
+let gabarits = [
+  {id:'g1', materiau:'PVC', dn:200}, {id:'g2', materiau:'PVC', dn:400},
+  {id:'g3', materiau:'Fonte', dn:400}, {id:'g4', materiau:'Béton', dn:600}, {id:'g5', materiau:'Béton', dn:1500},
+];
+let nextGabId = gabarits.length;
+
+function freshTroncon(over){
+  return Object.assign({
+    kind:'tuyau', tr:'Nouveau', gab:'g1', qty:10, pa:1.0, pf:1.0, larg:0.6, inc:true,
+    pose:0.10, enrob:0.20, grave:0, reutil:0, enrobMode:'global',
+    blindageSeuil:1.30, blindageCm:15,
+    extras:[], surlargeurs:[], chambres:[]
+  }, over||{});
+}
+
+let rows = [
+  freshTroncon({tr:"1",  gab:'g5', qty:4.14,  pa:4.94, pf:4.47, larg:2.5}),
+  freshTroncon({tr:"2",  gab:'g5', qty:27.36, pa:4.47, pf:2.0,  larg:2.2}),
+  freshTroncon({tr:"3",  gab:'g4', qty:82.11, pa:2.0,  pf:5.41, larg:1.5}),
+  freshTroncon({tr:"5",  gab:'g4', qty:6.81,  pa:4.49, pf:5.74, larg:2.0}),
+  freshTroncon({tr:"6",  gab:'g4', qty:6.88,  pa:5.74, pf:4.7,  larg:2.0}),
+  freshTroncon({tr:"7",  gab:'g4', qty:8.01,  pa:4.7,  pf:4.24, larg:2.0}),
+  freshTroncon({tr:"9",  gab:'g1', qty:33.37, pa:1.17, pf:1.0,  larg:1.3, extras:[{id:100, gab:'g1', entraxe:0.4}]}),
+  freshTroncon({tr:"R35",gab:'g3', qty:45.52, pa:3.2,  pf:1.25, larg:1.2}),
+  freshTroncon({tr:"R5", gab:'g2', qty:3.77,  pa:1.3,  pf:2.38, larg:1.1, enrob:0.15,
+    chambres:[{id:200, nom:'Chambre EP', longueur:1.5, largeur:1.5, profondeur:2.38, surlargeurCm:30}]}),
+];
+let nextId = rows.length;
+rows = rows.map(function(r,i){ return Object.assign({id:i}, r); });
+let nextSubId = 1000;
+
+let terr = []; // terrassements indépendants
+let nextTerrId = 0;
+
+let selectedSchemaKey = 'tuyau:' + rows[rows.length-1].id;
+let expandedRows = {}; /* {rowId: bool} */
+let editingRowId = null;
+const $ = function(s){ return document.querySelector(s); };
+
+/* ============================================================ COLUMNS */
+const BASE_COLS = [
+  {key:'tr',   label:'Tronçon', type:'text', txt:true},
+  {key:'gab',  label:'Gabarit', type:'gab'},
+  {key:'qty',  label:'Longueur', u:'m', type:'num'},
+  {key:'pa',   label:"Fil d'eau am.", u:'m', type:'num'},
+  {key:'pf',   label:"Fil d'eau av.", u:'m', type:'num'},
+  {key:'larg', label:'Largeur tr.', u:'m', type:'num'},
+];
+const CALC_COLS = [
+  {key:'profMoy',         label:'Prof. moy.', u:'m'},
+  {key:'fouille',         label:'Fouille', u:'m³'},
+  {key:'tuyau',           label:'Tuyau', u:'m³'},
+  {key:'litPose',         label:'Lit pose', u:'m³'},
+  {key:'enrobage',        label:'Enrobage', u:'m³'},
+  {key:'gnt',             label:'GNT', u:'m³'},
+  {key:'epGnt',           label:'Ép. GNT', u:'%'},
+  {key:'longueurBlindage',label:'Blindage', u:'ml'},
+];
+function gabaritOf(id){ const g = gabarits.find(function(g){return g.id===id;}) || {id:'', materiau:'?', dn:0}; return {id:g.id, materiau:g.materiau, dn:g.dn, nom:g.materiau+' Ø'+g.dn}; }
+function findOrCreateGabarit(materiau, dn){
+  let g = gabarits.find(function(g){ return g.materiau.toLowerCase()===materiau.toLowerCase() && Number(g.dn)===Number(dn); });
+  if(!g){ nextGabId++; g = {id:'g'+nextGabId, materiau:materiau, dn:dn}; gabarits.push(g); }
+  return g;
+}
+
+/* ============================================================ FORMULAS */
+function distanceTranche(qty, pa, pf, S2, S3){
+  if (pf === pa){ return (pf >= (S2-0.1) && pf <= (S3-0.1)) ? qty : 0; }
+  else if (pa > pf){
+    if (pf > (S3-0.1) || pa < (S2-0.1)) return 0;
+    return qty * (Math.max(0, Math.min(pa,(S3-0.1)) - Math.max(pf,(S2-0.1)))) / (pa - pf);
+  } else {
+    if (pf < (S2-0.1) || pa > (S3-0.1)) return 0;
+    return qty * (Math.max(0, Math.min(pf,(S3-0.1)) - Math.max(pa,(S2-0.1)))) / (pf - pa);
+  }
+}
+function tuyauVol(dn, qty){ return Math.PI*((dn/2000)*(dn/2000))*qty*2; }
+function getProfMinMax(){ return { profmin: parseFloat($('#p-profmin').value)||0, profmax: parseFloat($('#p-profmax').value)||0 }; }
+
+function computeRow(r){
+  const mainDn = gabaritOf(r.gab).dn;
+  const extraDns = r.extras.map(function(e){ return gabaritOf(e.gab).dn; });
+  const allDns = [mainDn].concat(extraDns);
+  const qty = Number(r.qty)||0, larg = Number(r.larg)||0;
+  const pa = Number(r.pa)||0, pf = Number(r.pf)||0;
+  const profMoy = (pa+pf)/2 + r.pose;
+  const maxDnM = Math.max.apply(null, allDns)/1000;
+
+  /* ---- blindage ---- */
+  const seuil = Number(r.blindageSeuil)||1.30;
+  const extraLarg = (Number(r.blindageCm)||0)/100 * 2; /* total both sides */
+  const da = pa + r.pose;   /* depth from TN, amont */
+  const df = pf + r.pose;   /* depth from TN, aval  */
+  let longueurBlindage = 0, avgDepthBlindage = 0;
+  if(da >= seuil && df >= seuil){
+    longueurBlindage = qty; avgDepthBlindage = (da+df)/2;
+  } else if(da < seuil && df < seuil){
+    longueurBlindage = 0;
+  } else {
+    const xSeuil = qty*(seuil-da)/(df-da);
+    if(da < seuil){ /* blindage de xSeuil à qty */
+      longueurBlindage = qty - xSeuil;
+      avgDepthBlindage = (seuil + df)/2;
+    } else { /* blindage de 0 à xSeuil */
+      longueurBlindage = xSeuil;
+      avgDepthBlindage = (da + seuil)/2;
+    }
+  }
+  longueurBlindage = Math.max(0, Math.min(qty, longueurBlindage));
+  const volBlindageExtra = longueurBlindage * extraLarg * avgDepthBlindage;
+
+  /* effective average width (weighted) */
+  const largBlindage = larg + extraLarg;
+  const largMoy = qty > 0
+    ? (larg*(qty-longueurBlindage) + largBlindage*longueurBlindage) / qty
+    : larg;
+
+  /* ---- volumes ---- */
+  const fouilleBase = qty*profMoy*larg + volBlindageExtra;
+  const tuyauTotal = allDns.reduce(function(s,dn){ return s+tuyauVol(dn,qty); },0);
+  const litPose  = qty*largMoy*r.pose;
+  const grave    = qty*largMoy*r.grave;
+  const reutil   = largMoy*qty*r.reutil;
+  const enrobDef = qty*(largMoy+0.2);
+  let enrobage;
+  if(r.enrobMode==='individuel'){
+    enrobage = allDns.reduce(function(s,dn){
+      return s + qty*(dn/1000+2*r.enrob)*(dn/1000+r.enrob) - tuyauVol(dn,qty);
+    },0);
+  } else {
+    enrobage = qty*largMoy*(maxDnM+r.enrob) - tuyauTotal;
+  }
+  const volSurlargeurs = r.surlargeurs.reduce(function(s,sl){
+    return s + (Number(sl.longueurM)||0)*((Number(sl.largeurCm)||0)/100)*profMoy;
+  },0);
+  let chambreSuppl=0, chambreHollow=0;
+  r.chambres.forEach(function(ch){
+    const chDepthExtra = Math.max(0, (Number(ch.profondeur)||0)-profMoy);
+    const chWidthExtra = (Number(ch.surlargeurCm)||0)/100;
+    chambreSuppl += (Number(ch.longueur)||0)*chWidthExtra*Math.max(Number(ch.profondeur)||0,profMoy)
+                  + (Number(ch.longueur)||0)*largMoy*chDepthExtra;
+    chambreHollow += (Number(ch.longueur)||0)*(Number(ch.largeur)||0)*(Number(ch.profondeur)||0);
+  });
+  const fouilleTotal = fouilleBase + volSurlargeurs + chambreSuppl;
+  const gnt = Math.max(0, fouilleTotal - litPose - enrobage - grave - tuyauTotal - reutil - chambreHollow);
+  const epGnt = largMoy*qty ? gnt*100/(largMoy*qty) : 0;
+  const emprise = qty*largMoy;
+  const PM = getProfMinMax();
+  const dist = distanceTranche(qty, pa, pf, PM.profmin, PM.profmax);
+  return {
+    profMoy:profMoy, fouille:fouilleTotal, tuyau:tuyauTotal, litPose:litPose, enrobage:enrobage,
+    grave:grave, enrobDef:enrobDef, reutil:reutil, gnt:gnt, epGnt:epGnt, emprise:emprise, dist:dist,
+    chambreHollow:chambreHollow, volSurlargeurs:volSurlargeurs, chambreSuppl:chambreSuppl,
+    maxDnM:maxDnM, allDns:allDns, largMoy:largMoy, largBlindage:largBlindage,
+    longueurBlindage:longueurBlindage, avgDepthBlindage:avgDepthBlindage,
+    da:da, df:df, seuil:seuil
+  };
+}
+
+function fmt(n,d){ d=d===undefined?2:d; if(!isFinite(n)) return '–'; return n.toLocaleString('fr-FR',{minimumFractionDigits:d, maximumFractionDigits:d}); }
+
+/* ============================================================ RENDER: head + body (tuyaux) */
+function renderHead(){
+  const tr = $('#thead-row'); tr.innerHTML='';
+  const mkTh = function(label,u,txt){ const th=document.createElement('th'); if(txt) th.classList.add('txt'); th.innerHTML = label+(u?'<span class="u">'+u+'</span>':''); return th; };
+  tr.appendChild(mkTh('Incl.','',false));
+  BASE_COLS.forEach(function(c){ tr.appendChild(mkTh(c.label,c.u,c.txt)); });
+  CALC_COLS.forEach(function(c){ tr.appendChild(mkTh(c.label,c.u,false)); });
+  tr.appendChild(mkTh('','',false));
+}
+
+function renderBody(){
+  const tbody = $('#tbody'); tbody.innerHTML='';
+  let totals = {qty:0, fouille:0, tuyau:0, litPose:0, enrobage:0, grave:0, enrobDef:0, reutil:0, gnt:0, emprise:0, dist:0, sumProfQty:0};
+  const computedByRow = {};
+  const NCOLS = 1+BASE_COLS.length+CALC_COLS.length+1; /* total columns */
+
+  rows.forEach(function(r){
+    const c = computeRow(r); computedByRow[r.id]=c;
+    const A = r.inc?1:0;
+    totals.qty += (Number(r.qty)||0)*A;
+    if(r.inc){
+      totals.fouille+=c.fouille; totals.tuyau+=c.tuyau; totals.litPose+=c.litPose; totals.enrobage+=c.enrobage;
+      totals.grave+=c.grave; totals.enrobDef+=c.enrobDef; totals.reutil+=c.reutil; totals.gnt+=c.gnt;
+      totals.emprise+=c.emprise; totals.dist+=c.dist;
+    }
+    totals.sumProfQty += c.profMoy*(Number(r.qty)||0)*A;
+
+    const hasChildren = r.extras.length||r.surlargeurs.length||r.chambres.length;
+    const isExpanded = !!expandedRows[r.id];
+    const isSelected = (selectedSchemaKey === 'tuyau:'+r.id);
+
+    /* ---- main tronçon row ---- */
+    const tr = document.createElement('tr');
+    if(!r.inc) tr.classList.add('excluded');
+    if(isSelected) tr.classList.add('selected');
+    tr.addEventListener('click', function(ev){
+      if(['INPUT','SELECT'].indexOf(ev.target.tagName)!==-1) return;
+      if(ev.target.classList.contains('expand-btn')) return;
+      if(ev.target.getAttribute('data-act')) return;
+      selectedSchemaKey='tuyau:'+r.id; renderAll();
+    });
+    tr.addEventListener('dblclick', function(ev){ if(ev.target.tagName==='BUTTON') return; openEditor(r.id); });
+
+    const tdChk = document.createElement('td'); tdChk.className='chk';
+    tdChk.innerHTML = '<input type="checkbox" data-id="'+r.id+'" data-f="inc" '+(r.inc?'checked':'')+'>';
+    tr.appendChild(tdChk);
+
+    BASE_COLS.forEach(function(col){
+      const td = document.createElement('td');
+      if(col.key==='tr'){
+        td.classList.add('txt'); td.classList.add('name-cell');
+        const expandBtn = hasChildren
+          ? '<button class="expand-btn" data-expand="'+r.id+'" title="'+(isExpanded?'Réduire':'Développer')+'" style="transform:rotate('+(isExpanded?'90':'0')+'deg)">▶</button>'
+          : '<span style="display:inline-block;width:18px;"></span>';
+        td.innerHTML = expandBtn+'<input type="text" data-id="'+r.id+'" data-f="tr" value="'+r.tr+'" style="width:82px;">';
+      } else if(col.type==='gab'){
+        let opts = gabarits.map(function(g){ return '<option value="'+g.id+'" '+(g.id===r.gab?'selected':'')+'>'+g.materiau+' Ø'+g.dn+'mm</option>'; }).join('');
+        td.innerHTML = '<select data-id="'+r.id+'" data-f="gab" style="font-family:Inter,sans-serif;font-size:12px;font-weight:600;border:none;background:var(--blueprint-pale);color:var(--blueprint-deep);padding:4px 5px;border-radius:3px;outline:none;">'+opts+'</select>';
+      } else {
+        if(col.txt) td.classList.add('txt');
+        td.innerHTML = '<input type="'+(col.type==='text'?'text':'number')+'" '+(col.type==='num'?'step="0.01"':'')+' data-id="'+r.id+'" data-f="'+col.key+'" value="'+r[col.key]+'">';
+      }
+      tr.appendChild(td);
+    });
+
+    CALC_COLS.forEach(function(cc){
+      const td = document.createElement('td'); td.classList.add('calc');
+      const v = c[cc.key]; if(Math.abs(v)<0.0001) td.classList.add('zero');
+      td.textContent = fmt(v, cc.key==='epGnt'?1:2);
+      tr.appendChild(td);
+    });
+
+    const tdOp = document.createElement('td'); tdOp.className='rowop';
+    tdOp.innerHTML = '<button data-id="'+r.id+'" data-act="edit" title="Régler">⚙</button><button data-id="'+r.id+'" data-act="dup" title="Dupliquer">⧉</button><button data-id="'+r.id+'" data-act="del" title="Supprimer">✕</button>';
+    tr.appendChild(tdOp);
+    tbody.appendChild(tr);
+
+    /* ---- child rows (if expanded) ---- */
+    if(isExpanded && hasChildren){
+      const isLast = function(arr, i){ return i===arr.length-1 && !r.surlargeurs.length && !r.chambres.length; };
+
+      /* extra tuyaux */
+      r.extras.forEach(function(ex, i){
+        const gab = gabaritOf(ex.gab);
+        const vol = tuyauVol(gab.dn, Number(r.qty)||0);
+        const isLastItem = (i===r.extras.length-1) && !r.surlargeurs.length && !r.chambres.length;
+        appendChildRow(tbody, NCOLS, 't-tuyau', 'Tuyau additionnel',
+          gab.nom+' — entraxe '+fmt(ex.entraxe,2)+' m',
+          fmt(vol,3)+' m³ tuyau', false, null);
+      });
+
+      /* surlargeurs */
+      r.surlargeurs.forEach(function(sl, i){
+        const vol = (Number(sl.longueurM)||0)*((Number(sl.largeurCm)||0)/100)*c.profMoy;
+        appendChildRow(tbody, NCOLS, 't-surl', 'Surlargeur',
+          fmt(sl.largeurCm,0)+' cm sur '+fmt(sl.longueurM,2)+' m linéaires',
+          fmt(vol,3)+' m³ fouille suppl.', false, null);
+      });
+
+      /* chambres */
+      r.chambres.forEach(function(ch, i){
+        const vol = (Number(ch.longueur)||0)*(Number(ch.largeur)||0)*(Number(ch.profondeur)||0);
+        const schKey = 'chambre:'+r.id+':'+ch.id;
+        const isSel = selectedSchemaKey === schKey;
+        appendChildRow(tbody, NCOLS, 't-chambre', 'Chambre',
+          (ch.nom||'Chambre')+' — '+fmt(ch.longueur,1)+'×'+fmt(ch.largeur,1)+'×'+fmt(ch.profondeur,2)+' m (+'+fmt(ch.surlargeurCm,0)+' cm surlargeur)',
+          fmt(vol,3)+' m³ vide', true, function(){
+            selectedSchemaKey = schKey; renderAll();
+          }, isSel);
+      });
+    }
+  });
+
+  renderFoot(totals);
+  return {totals:totals, computedByRow:computedByRow};
+}
+
+function appendChildRow(tbody, ncols, typeClass, typeLabel, dims, vol, clickable, onClick, isSel){
+  const tr = document.createElement('tr');
+  tr.classList.add('child-row');
+  if(clickable) tr.classList.add('clickable');
+  if(isSel) tr.classList.add('sel-child');
+  if(onClick) tr.addEventListener('click', onClick);
+
+  /* empty first col */
+  const tdEmpty = document.createElement('td'); tr.appendChild(tdEmpty);
+
+  /* content cell spans all remaining cols */
+  const td = document.createElement('td');
+  td.setAttribute('colspan', String(ncols-1));
+  td.innerHTML = '<div class="child-cell">'+
+    '<span class="child-tree">└─</span>'+
+    '<span class="child-type '+typeClass+'">'+typeLabel+'</span>'+
+    '<span class="child-dims">'+dims+'</span>'+
+    '<span class="child-vol">'+vol+'</span>'+
+    (clickable?'<span style="font-size:10px;color:var(--ink-soft);padding-right:4px;" title="Voir sur le schéma">👁</span>':'')+
+  '</div>';
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+}
+
+function renderFoot(t){
+  const tfoot = $('#tfoot'); const tr = document.createElement('tr');
+  const profMoyWeighted = t.qty ? (t.sumProfQty/t.qty) : 0;
+  const calcMap = {profMoy:profMoyWeighted, fouille:t.fouille, tuyau:t.tuyau, litPose:t.litPose, enrobage:t.enrobage, gnt:t.gnt, epGnt:null};
+  let html = '<td></td><td class="txt">TOTAL</td><td></td><td>'+fmt(t.qty)+'</td><td></td><td></td><td></td>';
+  CALC_COLS.forEach(function(cc){ const v=calcMap[cc.key]; html += '<td>'+(v===null||v===undefined?'–':fmt(v, cc.key==='epGnt'?1:2))+'</td>'; });
+  html += '<td></td>';
+  tr.innerHTML = html; tfoot.innerHTML=''; tfoot.appendChild(tr);
+}
+
+/* ============================================================ RENDER: terrassements indépendants */
+function renderTerr(){
+  const tbody = $('#tbody-terr'); tbody.innerHTML='';
+  let total=0;
+  terr.forEach(function(t){
+    const vol = (Number(t.longueur)||0)*(Number(t.largeur)||0)*(Number(t.profondeur)||0);
+    if(t.inc) total+=vol;
+    const tr = document.createElement('tr');
+    if(!t.inc) tr.classList.add('excluded');
+    if(selectedSchemaKey === ('terr:'+t.id)) tr.classList.add('selected');
+    tr.addEventListener('click', function(ev){ if(['INPUT','SELECT','BUTTON'].indexOf(ev.target.tagName)!==-1) return; selectedSchemaKey='terr:'+t.id; renderAll(); });
+    tr.innerHTML =
+      '<td class="chk"><input type="checkbox" data-tid="'+t.id+'" data-tf="inc" '+(t.inc?'checked':'')+'></td>'+
+      '<td class="txt"><input type="text" data-tid="'+t.id+'" data-tf="nom" value="'+t.nom+'"></td>'+
+      '<td class="txt"><span class="tag '+t.kind+'">'+(t.kind==='puits'?'Puits':'Chambre')+'</span></td>'+
+      '<td><input type="number" step="0.01" data-tid="'+t.id+'" data-tf="longueur" value="'+t.longueur+'"></td>'+
+      '<td><input type="number" step="0.01" data-tid="'+t.id+'" data-tf="largeur" value="'+t.largeur+'"></td>'+
+      '<td><input type="number" step="0.01" data-tid="'+t.id+'" data-tf="profondeur" value="'+t.profondeur+'"></td>'+
+      '<td class="calc">'+fmt(vol,2)+'</td>'+
+      '<td class="rowop"><button data-tid="'+t.id+'" data-tact="del" title="Supprimer">✕</button></td>';
+    tbody.appendChild(tr);
+  });
+  return {total:total};
+}
+
+/* ============================================================ RENDER: synthèse */
+function renderSynth(totals, terrTotal){
+  const sable = totals.litPose + totals.enrobage;
+  const sableT = sable*1.7, graveT = totals.grave*2.35, gntT = totals.gnt*2;
+  const cards = [
+    {lbl:'Linéaire total', val:fmt(totals.qty,2), u:'ml'},
+    {lbl:'Déblais — tronçons', val:fmt(totals.fouille,2), u:'m³', sub:'+ '+fmt(terrTotal,2)+' m³ terrassements indép.'},
+    {lbl:'Sable (lit + enrobage)', val:fmt(sable,2), u:'m³', sub:'≈ '+fmt(sableT,2)+' t'},
+    {lbl:'Grave bitume', val:fmt(totals.grave,2), u:'m³', sub:'≈ '+fmt(graveT,2)+' t'},
+    {lbl:'GNT (remplissage)', val:fmt(totals.gnt,2), u:'m³', sub:'≈ '+fmt(gntT,2)+' t · réduit si chambre(s)'},
+  ];
+  $('#synth').innerHTML = cards.map(function(c){ return '<div class="synth-card"><div class="lbl">'+c.lbl+'</div><div class="val">'+c.val+'<span class="u">'+c.u+'</span></div>'+(c.sub?'<div class="sub">'+c.sub+'</div>':'')+'</div>'; }).join('');
+  const fouilleGlobale = totals.fouille + terrTotal;
+  $('#foison').innerHTML =
+    '<span class="lbl2">Volume total déblais (tronçons + terrassements), +5 % de foisonnement :</span>'+
+    '<span class="item">'+fmt(fouilleGlobale*1.05,2)+' <span class="u">m³</span></span>'+
+    '<span class="item">Lit de pose <span class="u">'+fmt(totals.litPose*1.05,2)+' m³</span></span>'+
+    '<span class="item">GNT <span class="u">'+fmt(totals.gnt*1.05,2)+' m³</span></span>';
+}
+
+/* ============================================================ SCHEMA */
+function buildSchemaSelect(){
+  const sel = $('#schema-pick'); const cur = selectedSchemaKey; sel.innerHTML='';
+  const og1 = document.createElement('optgroup'); og1.label='Tronçons de canalisation';
+  rows.forEach(function(r){
+    const o=document.createElement('option'); o.value='tuyau:'+r.id;
+    o.textContent = (r.tr||'(sans nom)')+' — '+gabaritOf(r.gab).nom+(r.extras.length?' +'+r.extras.length+' tuyau(x)':'');
+    og1.appendChild(o);
+    /* chambres as sub-options */
+    r.chambres.forEach(function(ch){
+      const oc=document.createElement('option'); oc.value='chambre:'+r.id+':'+ch.id;
+      oc.textContent = '  ↳ '+ch.nom+' (chambre tronçon '+r.tr+')';
+      og1.appendChild(oc);
+    });
+  });
+  sel.appendChild(og1);
+  if(terr.length){
+    const og2 = document.createElement('optgroup'); og2.label='Terrassements indépendants';
+    terr.forEach(function(t){ const o=document.createElement('option'); o.value='terr:'+t.id; o.textContent=t.nom+' ('+(t.kind==='puits'?'puits':'chambre')+')'; og2.appendChild(o); });
+    sel.appendChild(og2);
+  }
+  if(!cur || !sel.querySelector('option[value="'+cur+'"]')) selectedSchemaKey = rows.length?'tuyau:'+rows[0].id:(terr.length?'terr:'+terr[0].id:null);
+  if(selectedSchemaKey) sel.value = selectedSchemaKey;
+}
+
+function renderSchema(){
+  const svg=$('#coupe'); const metaEl=$('#schema-meta'); metaEl.innerHTML='';
+  if(!selectedSchemaKey){ svg.innerHTML=''; $('#legend').innerHTML=''; return; }
+  const parts = selectedSchemaKey.split(':'); const type=parts[0]; const id=Number(parts[1]);
+
+  if(type==='terr'){
+    const t = terr.find(function(x){return x.id===id;}); if(!t){svg.innerHTML='';return;}
+    metaEl.innerHTML = '<span class="pill">'+(t.kind==='puits'?'Terrassement indépendant':'Chambre indépendante')+'</span>';
+    renderSchemaExcavation(t); return;
+  }
+
+  /* chambre rattachée : show trench + chamber overlay */
+  if(type==='chambre'){
+    const chambreId = Number(parts[2]);
+    const r = rows.find(function(x){return x.id===id;}); if(!r){svg.innerHTML='';return;}
+    const ch = r.chambres.find(function(x){return x.id===chambreId;}); if(!ch){svg.innerHTML='';return;}
+    const c = computeRow(r);
+    metaEl.innerHTML =
+      '<span class="pill" style="background:#F6E4DA;color:#B7431A;border-color:#D9531E;">Chambre : '+(ch.nom||'Chambre')+'</span>'+
+      '<span class="pill">Tronçon '+(r.tr||'')+'</span>'+
+      '<span class="pill">'+fmt(ch.longueur,1)+'×'+fmt(ch.largeur,1)+'×'+fmt(ch.profondeur,2)+' m</span>'+
+      '<span class="pill">Surlargeur +'+fmt(ch.surlargeurCm,0)+' cm / côté</span>'+
+      '<span class="pill edit" data-edit-id="'+r.id+'">⚙ Régler ce tronçon</span>';
+    metaEl.querySelector('[data-edit-id]').addEventListener('click', function(){ openEditor(r.id); });
+    renderSchemaPipes(r, c, ch); /* pass this specific chamber */
+    return;
+  }
+
+  /* tuyau : show trench WITHOUT any chamber overlay */
+  const r = rows.find(function(x){return x.id===id;}); if(!r){svg.innerHTML='';return;}
+  const c = computeRow(r);
+  metaEl.innerHTML = '<span class="pill">Largeur tranchée '+fmt(r.larg,2)+' m</span>'+
+    '<span class="pill">'+(r.extras.length?('Tranchée commune — '+(1+r.extras.length)+' tuyaux'):'Tranchée individuelle')+'</span>'+
+    '<span class="pill">Enrobage '+(r.enrobMode==='individuel'?'individuel par conduite':'global')+'</span>'+
+    (r.chambres.length?'<span class="pill">'+r.chambres.length+' chambre(s) — cliquer ▶ dans le tableau pour voir</span>':'')+
+    (r.surlargeurs.length?'<span class="pill">'+r.surlargeurs.length+' surlargeur(s)</span>':'')+
+    '<span class="pill edit" data-edit-id="'+r.id+'">⚙ Régler ce tronçon</span>';
+  metaEl.querySelector('[data-edit-id]').addEventListener('click', function(){ openEditor(r.id); });
+  renderSchemaPipes(r, c, null); /* no chamber overlay */
+}
+
+function renderSchemaPipes(r, c, showChambre){
+  /* showChambre: null = no overlay, or a specific chambre object */
+  const svg = $('#coupe');
+  const dns = c.allDns;
+  const larg = Math.max(0.3, Number(r.larg)||0);
+  const hasBlindage = c.longueurBlindage > 0;
+  const blindageM = hasBlindage ? (Number(r.blindageCm)||0)/100 : 0; /* per side */
+  const largTotal = larg + blindageM*2;
+
+  /* ---- layer thicknesses (metres) ---- */
+  const profMoy = c.profMoy;
+  const maxDnM  = c.maxDnM;
+  const mPose   = r.pose;
+  const mEnrob  = maxDnM + r.enrob;
+  const mGrave  = Number(r.grave)||0;
+  const mGnt    = Math.max(0, profMoy - mPose - mEnrob - mGrave);
+
+  /* ---- scale: target ~320px trench height, ~240px base width ---- */
+  const scaleV = Math.max(40, Math.min(220, 340/Math.max(profMoy, 0.5)));
+  const scaleH = Math.max(40, Math.min(220, 260/Math.max(largTotal, 0.3)));
+  const scale  = Math.min(scaleV, scaleH);
+
+  /* ---- layout constants ---- */
+  const ML   = 80;  /* left margin (depth cotation) */
+  const MR   = 240; /* right margin (layer labels) */
+  const MT   = 52;  /* top margin (TN label) */
+  const MB   = 70;  /* bottom margin (width annotations) */
+
+  const gx  = ML;                    /* trench left wall x */
+  const gxB = gx - blindageM*scale;  /* outer left (blindage) */
+  const gw  = larg*scale;            /* inner trench width px */
+  const gwB = largTotal*scale;       /* total width px (incl. blindage) */
+
+  /* ---- pixel heights ---- */
+  const hGnt   = mGnt  *scale;
+  const hGrave = mGrave*scale;
+  const hEnrob = mEnrob*scale;
+  const hPose  = mPose *scale;
+  const totalH = hGnt+hGrave+hEnrob+hPose;
+
+  /* ---- y coords ---- */
+  const yTN    = MT;
+  const yGnt   = yTN;
+  const yGrave = yGnt  +hGnt;
+  const yEnrob = yGrave+hGrave;
+  const yLit   = yEnrob+hEnrob;
+  const yFloor = yLit  +hPose;
+
+  /* ---- SVG dimensions ---- */
+  const svgW = ML + gwB + MR;
+  const svgH = MT + totalH + MB + (showChambre ? 40 : 0);
+
+  /* ---- build SVG ---- */
+  let inner = '<defs>';
+  inner += '<pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="3" height="7" fill="#1F4E5F" opacity="0.35"/></pattern>';
+  inner += '<marker id="arr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#5B5A53"/></marker>';
+  inner += '<marker id="arrl" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill="#5B5A53"/></marker>';
+  inner += '</defs>';
+
+  /* ground surface */
+  inner += '<rect x="'+(gxB-8)+'" y="'+(yTN-10)+'" width="'+(gwB+16)+'" height="10" fill="#9A9588"/>';
+  inner += '<text x="'+(gxB-8)+'" y="'+(yTN-14)+'" font-family="IBM Plex Mono" font-size="10" fill="#5B5A53" font-weight="600">TN</text>';
+
+  /* layer fills */
+  if(hGnt>0)
+    inner += '<rect x="'+gxB+'" y="'+yGnt+'" width="'+gwB+'" height="'+hGnt+'" fill="#D7CFB8"/>';
+  if(hGrave>0)
+    inner += '<rect x="'+gxB+'" y="'+yGrave+'" width="'+gwB+'" height="'+hGrave+'" fill="#3B3A36"/>';
+  inner += '<rect x="'+gxB+'" y="'+yEnrob+'" width="'+gwB+'" height="'+hEnrob+'" fill="#E7C77C"/>';
+  inner += '<rect x="'+gxB+'" y="'+yLit+'" width="'+gwB+'" height="'+hPose+'" fill="#B59A6B"/>';
+
+  /* blindage panels (striped) */
+  if(hasBlindage && blindageM>0){
+    const panW = blindageM*scale;
+    inner += '<rect x="'+gxB+'" y="'+yGnt+'" width="'+panW+'" height="'+totalH+'" fill="url(#hatch)" stroke="#1F4E5F" stroke-width="1"/>';
+    inner += '<rect x="'+(gxB+gwB-panW)+'" y="'+yGnt+'" width="'+panW+'" height="'+totalH+'" fill="url(#hatch)" stroke="#1F4E5F" stroke-width="1"/>';
+    /* seuil line */
+    const yS = yTN + c.seuil*scale;
+    inner += '<line x1="'+(gxB-4)+'" y1="'+yS+'" x2="'+(gxB+gwB+4)+'" y2="'+yS+'" stroke="#D9531E" stroke-width="1.2" stroke-dasharray="6 3"/>';
+  }
+
+  /* generatrix supérieure dashed line */
+  const genY = yLit - maxDnM*scale;
+  inner += '<line x1="'+gx+'" y1="'+genY+'" x2="'+(gx+gw)+'" y2="'+genY+'" stroke="#333" stroke-width="0.7" stroke-dasharray="4 3"/>';
+
+  /* trench walls */
+  inner += '<line x1="'+gxB+'" y1="'+(yTN-10)+'" x2="'+gxB+'" y2="'+yFloor+'" stroke="#1C1B19" stroke-width="2"/>';
+  inner += '<line x1="'+(gxB+gwB)+'" y1="'+(yTN-10)+'" x2="'+(gxB+gwB)+'" y2="'+yFloor+'" stroke="#1C1B19" stroke-width="2"/>';
+  inner += '<line x1="'+gxB+'" y1="'+yFloor+'" x2="'+(gxB+gwB)+'" y2="'+yFloor+'" stroke="#1C1B19" stroke-width="2"/>';
+  /* inner walls if blindage */
+  if(hasBlindage && blindageM>0){
+    const panW = blindageM*scale;
+    inner += '<line x1="'+(gxB+panW)+'" y1="'+yTN+'" x2="'+(gxB+panW)+'" y2="'+yFloor+'" stroke="#1F4E5F" stroke-width="1.2" stroke-dasharray="4 2"/>';
+    inner += '<line x1="'+(gxB+gwB-panW)+'" y1="'+yTN+'" x2="'+(gxB+gwB-panW)+'" y2="'+yFloor+'" stroke="#1F4E5F" stroke-width="1.2" stroke-dasharray="4 2"/>';
+  }
+
+  /* pipes */
+  const totalDnPx = dns.reduce(function(a,b){return a+b;},0)*scale/1000;
+  const freePx = Math.max(8, gw-totalDnPx);
+  const gap = freePx/(dns.length+1);
+  let curX = gx+gap;
+  dns.forEach(function(dn){
+    const rPx = dn/1000*scale/2;
+    const cx = curX+rPx, cy = yLit-rPx;
+    inner += '<circle cx="'+cx+'" cy="'+cy+'" r="'+rPx+'" fill="#1F4E5F" stroke="#0E2229" stroke-width="1.4"/>';
+    inner += '<circle cx="'+cx+'" cy="'+cy+'" r="'+Math.max(1, rPx*0.65)+'" fill="none" stroke="#9CC6CE" stroke-width="1.2" stroke-dasharray="2 2"/>';
+    if(rPx>9) inner += '<text x="'+cx+'" y="'+(cy+3.5)+'" font-family="IBM Plex Mono" font-size="8" fill="#fff" text-anchor="middle">'+dn+'</text>';
+    curX += dn/1000*scale+gap;
+  });
+
+  /* chambres overlay — only if a specific chambre is passed */
+  let chamberFooter = 0;
+  if(showChambre){
+    const ch = showChambre;
+    const chLarg = (Number(ch.largeur)||larg)+(Number(ch.surlargeurCm)||0)/100;
+    const chW = chLarg*scale;
+    const chH = (Number(ch.profondeur)||0)*scale;
+    const chX = gx+(gw-chW)/2;
+    const chTopY = yFloor-chH;
+    inner += '<rect x="'+chX+'" y="'+chTopY+'" width="'+chW+'" height="'+chH+'" fill="rgba(255,255,255,0.65)" stroke="#D9531E" stroke-width="1.6" stroke-dasharray="5 3"/>';
+    inner += '<text x="'+(chX+chW/2)+'" y="'+(chTopY+13)+'" font-family="IBM Plex Mono" font-size="8.5" fill="#B7431A" text-anchor="middle" font-weight="600">'+(ch.nom||'CHAMBRE')+' — VIDE</text>';
+    if(chTopY<yTN) chamberFooter = Math.max(chamberFooter, yTN-chTopY);
+  }
+
+  /* right-side height brackets — NO blindage height, only layer cotes */
+  const rx0 = gxB+gwB;       /* trench right wall */
+  const rx1 = rx0+16;         /* short tick end */
+  const rx2 = rx0+26;         /* vertical brace x */
+  const rx3 = rx0+34;         /* text start x */
+  const fs  = 10;             /* font-size */
+  const minLabelH = fs+3;     /* min px between labels */
+
+  function bracket(yA, yB, label, color){
+    color = color||'#1C1B19';
+    const yMid = (yA+yB)/2;
+    const bh = Math.abs(yB-yA);
+    inner += '<line x1="'+rx0+'" y1="'+yA+'" x2="'+rx1+'" y2="'+yA+'" stroke="'+color+'" stroke-width="0.8"/>';
+    inner += '<line x1="'+rx0+'" y1="'+yB+'" x2="'+rx1+'" y2="'+yB+'" stroke="'+color+'" stroke-width="0.8"/>';
+    inner += '<line x1="'+rx2+'" y1="'+yA+'" x2="'+rx2+'" y2="'+yB+'" stroke="'+color+'" stroke-width="0.8"/>';
+    /* arrows at ends of brace */
+    inner += '<line x1="'+rx2+'" y1="'+yA+'" x2="'+(rx2-3)+'" y2="'+(yA+5)+'" stroke="'+color+'" stroke-width="0.8"/>';
+    inner += '<line x1="'+rx2+'" y1="'+yA+'" x2="'+(rx2+3)+'" y2="'+(yA+5)+'" stroke="'+color+'" stroke-width="0.8"/>';
+    inner += '<line x1="'+rx2+'" y1="'+yB+'" x2="'+(rx2-3)+'" y2="'+(yB-5)+'" stroke="'+color+'" stroke-width="0.8"/>';
+    inner += '<line x1="'+rx2+'" y1="'+yB+'" x2="'+(rx2+3)+'" y2="'+(yB-5)+'" stroke="'+color+'" stroke-width="0.8"/>';
+    /* label */
+    if(bh >= minLabelH){
+      inner += '<text x="'+rx3+'" y="'+(yMid+fs/2-1)+'" font-family="IBM Plex Mono" font-size="'+fs+'" fill="'+color+'">'+label+'</text>';
+    } else {
+      /* too tight: put text on a leader to the right */
+      inner += '<line x1="'+rx2+'" y1="'+yMid+'" x2="'+(rx2+10)+'" y2="'+yMid+'" stroke="'+color+'" stroke-width="0.6"/>';
+      inner += '<text x="'+(rx2+13)+'" y="'+(yMid+fs/2-1)+'" font-family="IBM Plex Mono" font-size="'+fs+'" fill="'+color+'">'+label+'</text>';
+    }
+  }
+
+  /* total depth on left as vertical dimension line */
+  const dLeft = gxB - 36;
+  inner += '<line x1="'+dLeft+'" y1="'+yTN+'" x2="'+dLeft+'" y2="'+yFloor+'" stroke="#5B5A53" stroke-width="0.9"/>';
+  inner += '<line x1="'+(dLeft-5)+'" y1="'+yTN+'" x2="'+(dLeft+5)+'" y2="'+yTN+'" stroke="#5B5A53" stroke-width="0.9"/>';
+  inner += '<line x1="'+(dLeft-5)+'" y1="'+yFloor+'" x2="'+(dLeft+5)+'" y2="'+yFloor+'" stroke="#5B5A53" stroke-width="0.9"/>';
+  const yMidLeft = (yTN+yFloor)/2;
+  inner += '<text x="'+(dLeft-6)+'" y="'+yMidLeft+'" font-family="IBM Plex Mono" font-size="10" fill="#5B5A53" text-anchor="middle" transform="rotate(-90,'+(dLeft-6)+','+yMidLeft+')">'+fmt(profMoy,2)+' m</text>';
+
+  /* layer brackets on the right */
+  if(hGnt >= 1) bracket(yGnt,   yGrave, fmt(mGnt,2)+' m  GNT', '#5B5A53');
+  if(hGrave > 1) bracket(yGrave, yEnrob, fmt(mGrave*100,0)+' cm  GB', '#3B3A36');
+  bracket(yEnrob, yLit, 'Ø'+fmt(maxDnM*1000,0)+' +'+fmt(r.enrob*100,0)+' cm', '#7A5B22');
+  bracket(yLit,   yFloor, fmt(mPose*100,0)+' cm  lit de pose', '#B59A6B');
+
+  /* layer brackets on the right */
+  function widthDim(xA, xB, yBase, label, color){
+    color = color||'#5B5A53';
+    const yL = yBase+12, yT = yBase+22;
+    inner += '<line x1="'+xA+'" y1="'+(yBase)+'" x2="'+xA+'" y2="'+yL+'" stroke="'+color+'" stroke-width="0.8"/>';
+    inner += '<line x1="'+xB+'" y1="'+(yBase)+'" x2="'+xB+'" y2="'+yL+'" stroke="'+color+'" stroke-width="0.8"/>';
+    inner += '<line x1="'+xA+'" y1="'+yL+'" x2="'+xB+'" y2="'+yL+'" stroke="'+color+'" stroke-width="0.8"/>';
+    /* arrowheads */
+    inner += '<polygon points="'+(xA+1)+','+(yL)+' '+(xA+6)+','+(yL-3)+' '+(xA+6)+','+(yL+3)+'" fill="'+color+'"/>';
+    inner += '<polygon points="'+(xB-1)+','+(yL)+' '+(xB-6)+','+(yL-3)+' '+(xB-6)+','+(yL+3)+'" fill="'+color+'"/>';
+    inner += '<text x="'+((xA+xB)/2)+'" y="'+yT+'" font-family="IBM Plex Mono" font-size="10" fill="'+color+'" text-anchor="middle" font-weight="600">'+label+'</text>';
+  }
+  let dimY = yFloor+4;
+  /* inner trench width */
+  widthDim(gx, gx+gw, dimY, fmt(larg,2)+' m (tranchée)', '#1C1B19');
+  if(hasBlindage && blindageM>0){
+    dimY += 36;
+    widthDim(gxB, gxB+gwB, dimY, fmt(largTotal,2)+' m (avec blindage +'+fmt(blindageM*100,0)+'cm/côté)', '#1F4E5F');
+  }
+
+  svg.setAttribute('viewBox','0 0 '+svgW+' '+(MT+totalH+MB+chamberFooter+8));
+  svg.setAttribute('width', String(svgW));
+  svg.setAttribute('height', String(MT+totalH+MB+chamberFooter+8));
+  svg.innerHTML = inner;
+
+  /* ---- legend ---- */
+  $('#legend').innerHTML =
+    '<div class="legend-item"><span class="legend-swatch" style="background:#1F4E5F"></span>Canalisation(s) (Ø ext.)</div>'+
+    '<div class="legend-item"><span class="legend-swatch" style="background:#B59A6B"></span>Lit de pose</div>'+
+    '<div class="legend-item"><span class="legend-swatch" style="background:#E7C77C"></span>Enrobage (Ø + recouvrement)</div>'+
+    (mGrave>0?'<div class="legend-item"><span class="legend-swatch" style="background:#3B3A36"></span>Grave bitume</div>':'')+
+    '<div class="legend-item"><span class="legend-swatch" style="background:#D7CFB8"></span>GNT</div>'+
+    (hasBlindage?'<div class="legend-item"><span class="legend-swatch" style="background:#1F4E5F;opacity:.35;border-color:#1F4E5F"></span>Blindage — '+fmt(c.longueurBlindage,2)+' ml concernés</div>':'')+
+    (showChambre?'<div class="legend-item"><span class="legend-swatch" style="background:#fff;border-color:#D9531E"></span>Chambre (vide, non remblayée)</div>':'');
+}
+
+function renderSchemaExcavation(t){
+  const svg=$('#coupe'); const scale=60; const gx=60, groundY=40;
+  const gw=Math.max(80,(Number(t.largeur)||1)*scale), gh=Math.max(60,(Number(t.profondeur)||1)*scale);
+  let inner = ''+
+    '<rect x="'+(gx-14)+'" y="'+(groundY-10)+'" width="'+(gw+28)+'" height="10" fill="#9A9588"/>'+
+    '<text x="'+(gx-20)+'" y="'+(groundY-14)+'" font-family="IBM Plex Mono" font-size="9" fill="#5B5A53">TN</text>'+
+    '<rect x="'+gx+'" y="'+groundY+'" width="'+gw+'" height="'+gh+'" fill="'+(t.kind==='puits'?'#EADFC8':'#DCEAEC')+'" stroke="#1C1B19" stroke-width="1.2"/>'+
+    '<text x="'+(gx+gw/2)+'" y="'+(groundY+gh/2)+'" font-family="IBM Plex Mono" font-size="10" fill="#1C1B19" text-anchor="middle">'+(t.kind==='puits'?'Puits':'Chambre')+'</text>'+
+    '<line x1="'+(gx+gw)+'" y1="'+groundY+'" x2="'+(gx+gw+12)+'" y2="'+groundY+'" stroke="#5B5A53" stroke-width="0.6"/>'+
+    '<text x="'+(gx+gw+15)+'" y="'+(groundY+4)+'" font-family="IBM Plex Mono" font-size="9" fill="#1C1B19">Largeur '+fmt(t.largeur,2)+'m</text>'+
+    '<line x1="'+(gx+gw)+'" y1="'+(groundY+gh)+'" x2="'+(gx+gw+12)+'" y2="'+(groundY+gh)+'" stroke="#5B5A53" stroke-width="0.6"/>'+
+    '<text x="'+(gx+gw+15)+'" y="'+(groundY+gh+4)+'" font-family="IBM Plex Mono" font-size="9" fill="#1C1B19">Profondeur '+fmt(t.profondeur,2)+'m</text>';
+  svg.setAttribute('viewBox','0 0 '+(gw+170)+' '+Math.max(230, groundY+gh+30));
+  svg.innerHTML = inner;
+  $('#legend').innerHTML = '<div class="legend-item"><span class="legend-swatch" style="background:'+(t.kind==='puits'?'#EADFC8':'#DCEAEC')+'"></span>'+(t.kind==='puits'?'Terrassement classique (puits)':'Excavation de chambre / regard')+'</div>';
+}
+
+/* ============================================================ RENDER ALL */
+function renderAll(){
+  renderHead();
+  const res = renderBody();
+  const terrRes = renderTerr();
+  renderSynth(res.totals, terrRes.total);
+  buildSchemaSelect();
+  renderSchema();
+  refreshDatalists();
+  if(editingRowId!=null) renderEditor();
+}
+function refreshDatalists(){
+  const materiaux=[]; gabarits.forEach(function(g){ if(materiaux.indexOf(g.materiau)===-1) materiaux.push(g.materiau); });
+  $('#dl-materiaux').innerHTML = materiaux.map(function(m){return '<option value="'+m+'">';}).join('');
+  const dns=[]; gabarits.forEach(function(g){ if(dns.indexOf(g.dn)===-1) dns.push(g.dn); });
+  $('#dl-dn').innerHTML = dns.map(function(d){return '<option value="'+d+'">';}).join('');
+}
+
+/* ============================================================ INPUT EVENTS (table) */
+document.addEventListener('input', function(e){
+  const id=e.target.getAttribute('data-id'); const f=e.target.getAttribute('data-f');
+  const tid=e.target.getAttribute('data-tid'); const tf=e.target.getAttribute('data-tf');
+  let needFull=false;
+  if(id!==null && f){
+    const row = rows.find(function(r){return r.id==id;}); if(!row) return;
+    if(e.target.type==='checkbox') row[f]=e.target.checked;
+    else row[f]=e.target.value;
+    needFull = (f==='gab'||f==='tr');
+  } else if(tid!==null && tf){
+    const t = terr.find(function(x){return x.id==tid;}); if(!t) return;
+    if(e.target.type==='checkbox') t[tf]=e.target.checked; else t[tf]=e.target.value;
+    needFull=true;
+  } else if(e.target.id==='schema-pick'){ selectedSchemaKey=e.target.value; renderAll(); return; }
+  else if(e.target.id==='p-profmin'||e.target.id==='p-profmax'){ needFull=true; }
+  else return;
+
+  if(needFull){ renderAll(); return; }
+  const active=document.activeElement;
+  const wasId=active&&active.getAttribute('data-id'); const wasF=active&&active.getAttribute('data-f');
+  const wasTid=active&&active.getAttribute('data-tid'); const wasTf=active&&active.getAttribute('data-tf');
+  const selStart=active&&active.selectionStart;
+  renderAll();
+  let sel=null;
+  if(wasId!==null&&wasF) sel=document.querySelector('[data-id="'+wasId+'"][data-f="'+wasF+'"]');
+  if(wasTid!==null&&wasTf) sel=document.querySelector('[data-tid="'+wasTid+'"][data-tf="'+wasTf+'"]');
+  if(sel){ sel.focus(); if(selStart!=null&&sel.setSelectionRange){ try{sel.setSelectionRange(selStart,selStart);}catch(err){} } }
+});
+
+document.addEventListener('click', function(e){
+  /* expand/collapse tronçon children */
+  if(e.target.classList.contains('expand-btn')){
+    const id = Number(e.target.getAttribute('data-expand'));
+    expandedRows[id] = !expandedRows[id];
+    renderAll(); return;
+  }
+
+  const act = e.target.getAttribute('data-act');
+  if(act){
+    const id = Number(e.target.getAttribute('data-id'));
+    if(act==='del') rows = rows.filter(function(r){return r.id!==id;});
+    if(act==='dup'){ const r=rows.find(function(r){return r.id===id;}); if(r){ nextId++; const copy=JSON.parse(JSON.stringify(r)); copy.id=nextId; copy.tr=r.tr+' (copie)'; rows.splice(rows.indexOf(r)+1,0,copy); } }
+    if(act==='edit') openEditor(id);
+    renderAll();
+  }
+  const tact = e.target.getAttribute('data-tact');
+  if(tact==='del'){ const tid=Number(e.target.getAttribute('data-tid')); terr=terr.filter(function(t){return t.id!==tid;}); renderAll(); }
+});
+
+$('#btn-dup').addEventListener('click', function(){
+  if(!rows.length) return; const last=rows[rows.length-1]; nextId++;
+  const copy=JSON.parse(JSON.stringify(last)); copy.id=nextId; copy.tr=last.tr+' (copie)';
+  rows.push(copy); renderAll();
+});
+$('#btn-print').addEventListener('click', function(){ window.print(); });
+$('#btn-csv').addEventListener('click', function(){
+  const cols=['Tronçon','Matériau','DN (mm)','Longueur (m)',"Fil d'eau amont (m)","Fil d'eau aval (m)",'Largeur (m)','Inclus','Lit pose (m)','Enrobage (m)','Mode enrobage','Grave (m)','Réutil (m)',
+    'Prof. moy (m)','Fouille (m3)','Tuyau (m3)','Lit de pose (m3)','Enrobage (m3)','GNT (m3)','Ép. GNT (%)','Tuyaux additionnels','Chambres rattachées','Surlargeurs'];
+  const lines=[cols.join(';')];
+  rows.forEach(function(r){
+    const c=computeRow(r); const gab=gabaritOf(r.gab);
+    lines.push([r.tr, gab.materiau, gab.dn, r.qty, r.pa, r.pf, r.larg, r.inc?'oui':'non', r.pose, r.enrob, r.enrobMode, r.grave, r.reutil,
+      c.profMoy.toFixed(3), c.fouille.toFixed(3), c.tuyau.toFixed(3), c.litPose.toFixed(3), c.enrobage.toFixed(3), c.gnt.toFixed(3), c.epGnt.toFixed(1),
+      r.extras.map(function(e){return gabaritOf(e.gab).nom+' (entraxe '+e.entraxe+'m)';}).join(' / '),
+      r.chambres.map(function(ch){return ch.nom+' '+ch.longueur+'x'+ch.largeur+'x'+ch.profondeur+'m (+'+ch.surlargeurCm+'cm)';}).join(' / '),
+      r.surlargeurs.map(function(s){return s.largeurCm+'cm sur '+s.longueurM+'m';}).join(' / ')
+    ].join(';'));
+  });
+  lines.push('');
+  lines.push(['Nom','Type','Longueur (m)','Largeur (m)','Profondeur (m)','Volume (m3)'].join(';'));
+  terr.forEach(function(t){ const vol=(Number(t.longueur)||0)*(Number(t.largeur)||0)*(Number(t.profondeur)||0); lines.push([t.nom,t.kind,t.longueur,t.largeur,t.profondeur,vol.toFixed(3)].join(';')); });
+  const blob=new Blob(["\uFEFF"+lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='cubature_metre.csv'; a.click();
+});
+
+/* ============================================================ NOUVEAU TRONÇON */
+function openNewModal(){ refreshDatalists(); $('#new-materiau').value=''; $('#new-dn').value=''; $('#overlay-new').classList.add('open'); $('#new-materiau').focus(); }
+$('#btn-add-tuyau').addEventListener('click', openNewModal);
+$('#new-cancel').addEventListener('click', function(){ $('#overlay-new').classList.remove('open'); });
+$('#new-confirm').addEventListener('click', function(){
+  const materiau = $('#new-materiau').value.trim()||'PVC';
+  const dn = parseFloat($('#new-dn').value)||200;
+  const gab = findOrCreateGabarit(materiau, dn);
+  nextId++;
+  const r = freshTroncon({id:nextId, tr:'Nouveau', gab:gab.id, larg: Math.round((dn/1000+0.6)*100)/100});
+  rows.push(r);
+  $('#overlay-new').classList.remove('open');
+  selectedSchemaKey='tuyau:'+nextId;
+  renderAll();
+  openEditor(nextId);
+});
+
+/* ============================================================ TERRASSEMENTS INDÉPENDANTS */
+$('#btn-add-puits').addEventListener('click', function(){
+  nextTerrId++; terr.push({id:nextTerrId, kind:'puits', nom:'Puits '+nextTerrId, longueur:1.5, largeur:1.5, profondeur:1.5, inc:true});
+  renderAll();
+});
+$('#btn-add-chambre-indep').addEventListener('click', function(){
+  nextTerrId++; terr.push({id:nextTerrId, kind:'chambre', nom:'Chambre '+nextTerrId, longueur:1.5, largeur:1.5, profondeur:1.5, inc:true});
+  renderAll();
+});
+
+/* ============================================================ ÉDITEUR DE TRONÇON (double-clic) */
+function openEditor(rowId){ editingRowId = rowId; renderEditor(); $('#overlay-edit').classList.add('open'); }
+function closeEditor(){ editingRowId=null; $('#overlay-edit').classList.remove('open'); }
+
+function renderEditor(){
+  const r = rows.find(function(x){return x.id===editingRowId;});
+  if(!r){ closeEditor(); return; }
+  const c = computeRow(r);
+  const body = $('#edit-modal-body');
+  const gabOptsHtml = function(curId){ return gabarits.map(function(g){ return '<option value="'+g.id+'" '+(g.id===curId?'selected':'')+'>'+g.materiau+' Ø'+g.dn+'mm</option>'; }).join(''); };
+
+  let html = '<button class="close-x" id="ed-close">✕</button>';
+  html += '<h3>Réglages du tronçon « '+r.tr+' »</h3>';
+  html += '<p class="desc">Épaisseurs propres à ce tronçon, tuyaux additionnels de la même tranchée, surlargeurs de terrassement et chambres rattachées. Tout est recalculé en direct.</p>';
+
+  html += '<div class="row4">'+
+    '<div><label style="margin-top:0;">Lit de pose (m)</label><input type="number" step="0.01" id="ed-pose" value="'+r.pose+'"></div>'+
+    '<div><label style="margin-top:0;">Enrobage (m)</label><input type="number" step="0.01" id="ed-enrob" value="'+r.enrob+'"></div>'+
+    '<div><label style="margin-top:0;">Grave bitume (m)</label><input type="number" step="0.01" id="ed-grave" value="'+r.grave+'"></div>'+
+    '<div><label style="margin-top:0;">Réutilisation (m)</label><input type="number" step="0.01" id="ed-reutil" value="'+r.reutil+'"></div>'+
+  '</div>';
+
+  html += '<div class="modal-section">'+
+    '<div class="sh"><h4>Blindage (étaiement)</h4></div>'+
+    '<div class="stip">Seuil de profondeur à partir duquel le blindage est requis. En dessous du seuil, la longueur de tranchée concernée est calculée automatiquement par interpolation entre les fils d\'eau amont et aval. La surlargeur de blindage s\'ajoute de chaque côté de la tranchée dans la zone concernée.</div>'+
+    '<div class="row3">'+
+      '<div><label style="margin-top:0;">Seuil déclenchement (m)</label><input type="number" step="0.1" id="ed-bseuil" value="'+r.blindageSeuil+'"><div class="hint2">par défaut 1,30 m</div></div>'+
+      '<div><label style="margin-top:0;">Surlargeur / côté (cm)</label><input type="number" step="1" id="ed-bcm" value="'+r.blindageCm+'"><div class="hint2">épaisseur de palplanche × 2 ajoutée à la fouille</div></div>'+
+      '<div style="display:flex;flex-direction:column;justify-content:center;padding-top:10px;">'+
+        '<span class="badge-mini" style="font-size:11px;padding:5px 10px;">Longueur blindée : '+fmt(c.longueurBlindage,2)+' ml</span>'+
+        (c.longueurBlindage>0 ? '<span class="badge-mini" style="font-size:11px;padding:5px 10px;margin-top:6px;">Largeur blindée : '+fmt(c.largBlindage,2)+' m</span>' : '')+
+      '</div>'+
+    '</div>'+
+  '</div>';
+
+  html += '<div class="modal-section">'+
+    '<div class="sh"><h4>Tuyaux additionnels dans cette tranchée</h4></div>'+
+    '<div class="stip">Chaque tuyau ajouté partage la même tranchée. Indiquez l\'entraxe (distance au tuyau précédent) et choisissez le mode d\'enrobage global à la tranchée.</div>';
+  if(r.extras.length){
+    html += '<div class="mode-toggle">'+
+      '<button id="ed-mode-global" class="'+(r.enrobMode!=='individuel'?'active':'')+'">Enrobage global — une seule couche à +'+fmt(r.enrob*100,0)+'cm au-dessus du plus gros tuyau</button>'+
+      '<button id="ed-mode-indiv" class="'+(r.enrobMode==='individuel'?'active':'')+'">Enrobage par conduite — chaque tuyau a son propre enrobage</button>'+
+    '</div>';
+  }
+  r.extras.forEach(function(ex){
+    html += '<div class="subitem"><button class="tiny ghost del" data-sub-act="del-extra" data-sub-id="'+ex.id+'">✕</button>'+
+      '<div class="row3">'+
+        '<div><label style="margin-top:0;">Matériau</label><input type="text" data-sub-id="'+ex.id+'" data-sub-f="materiau" list="dl-materiaux" value="'+gabaritOf(ex.gab).materiau+'"></div>'+
+        '<div><label style="margin-top:0;">DN extérieur (mm)</label><input type="number" data-sub-id="'+ex.id+'" data-sub-f="dn" list="dl-dn" value="'+gabaritOf(ex.gab).dn+'"></div>'+
+        '<div><label style="margin-top:0;">Entraxe depuis le précédent (m)</label><input type="number" step="0.01" data-sub-id="'+ex.id+'" data-sub-f="entraxe" value="'+ex.entraxe+'"></div>'+
+      '</div></div>';
+  });
+  html += '<button class="small ghost" id="ed-add-extra" style="margin-top:10px;">+ Ajouter un tuyau dans cette tranchée</button>'+
+  '</div>';
+
+  html += '<div class="modal-section"><div class="sh"><h4>Surlargeurs de terrassement</h4></div>'+
+    '<div class="stip">Largeur supplémentaire ajoutée à la fouille (cm), sur une longueur donnée du tronçon.</div>';
+  r.surlargeurs.forEach(function(sl){
+    html += '<div class="subitem"><button class="tiny ghost del" data-sub-act="del-surl" data-sub-id="'+sl.id+'">✕</button>'+
+      '<div class="row2">'+
+        '<div><label style="margin-top:0;">Largeur supplémentaire (cm)</label><input type="number" step="1" data-sub-id="'+sl.id+'" data-sub-f="largeurCm" value="'+sl.largeurCm+'"></div>'+
+        '<div><label style="margin-top:0;">Longueur concernée (m)</label><input type="number" step="0.1" data-sub-id="'+sl.id+'" data-sub-f="longueurM" value="'+sl.longueurM+'"></div>'+
+      '</div></div>';
+  });
+  html += '<button class="small ghost" id="ed-add-surl" style="margin-top:10px;">+ Ajouter une surlargeur</button></div>';
+
+  html += '<div class="modal-section"><div class="sh"><h4>Chambres rattachées</h4></div>'+
+    '<div class="stip">Dimensions de la chambre et surlargeur nécessaire (cm) pour la poser sur la (ou les) canalisation(s) de ce tronçon. La chambre étant vide, son volume est déduit du GNT.</div>';
+  r.chambres.forEach(function(ch){
+    html += '<div class="subitem"><button class="tiny ghost del" data-sub-act="del-chambre" data-sub-id="'+ch.id+'">✕</button>'+
+      '<div class="row2"><div><label style="margin-top:0;">Nom</label><input type="text" data-sub-id="'+ch.id+'" data-sub-f="nom" value="'+ch.nom+'"></div><div></div></div>'+
+      '<div class="row4">'+
+        '<div><label style="margin-top:0;">Longueur (m)</label><input type="number" step="0.1" data-sub-id="'+ch.id+'" data-sub-f="longueur" value="'+ch.longueur+'"></div>'+
+        '<div><label style="margin-top:0;">Largeur (m)</label><input type="number" step="0.1" data-sub-id="'+ch.id+'" data-sub-f="largeur" value="'+ch.largeur+'"></div>'+
+        '<div><label style="margin-top:0;">Profondeur (m)</label><input type="number" step="0.1" data-sub-id="'+ch.id+'" data-sub-f="profondeur" value="'+ch.profondeur+'"></div>'+
+        '<div><label style="margin-top:0;">Surlargeur de pose (cm)</label><input type="number" step="1" data-sub-id="'+ch.id+'" data-sub-f="surlargeurCm" value="'+ch.surlargeurCm+'"></div>'+
+      '</div></div>';
+  });
+  html += '<button class="small ghost" id="ed-add-chambre" style="margin-top:10px;">+ Ajouter une chambre</button></div>';
+
+  html += '<div class="modal-section" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">'+
+    '<span class="badge-mini" style="font-size:11px; padding:5px 10px;">Fouille '+fmt(c.fouille,2)+' m³</span>'+
+    '<span class="badge-mini" style="font-size:11px; padding:5px 10px;">Tuyau(x) '+fmt(c.tuyau,2)+' m³</span>'+
+    '<span class="badge-mini" style="font-size:11px; padding:5px 10px;">Enrobage '+fmt(c.enrobage,2)+' m³</span>'+
+    '<span class="badge-mini" style="font-size:11px; padding:5px 10px;">GNT '+fmt(c.gnt,2)+' m³</span>'+
+    (c.longueurBlindage>0?'<span class="badge-mini" style="font-size:11px; padding:5px 10px; background:#DCEAEC; color:#143842;">Blindage '+fmt(c.longueurBlindage,2)+' ml</span>':'')+
+  '</div>';
+
+  html += '<div class="actions"><button class="primary" id="ed-done">Terminer</button></div>';
+  body.innerHTML = html;
+
+  $('#ed-close').addEventListener('click', closeEditor);
+  $('#ed-done').addEventListener('click', closeEditor);
+  $('#ed-pose').addEventListener('input', function(e){ r.pose=parseFloat(e.target.value)||0; renderAll(); });
+  $('#ed-enrob').addEventListener('input', function(e){ r.enrob=parseFloat(e.target.value)||0; renderAll(); });
+  $('#ed-grave').addEventListener('input', function(e){ r.grave=parseFloat(e.target.value)||0; renderAll(); });
+  $('#ed-reutil').addEventListener('input', function(e){ r.reutil=parseFloat(e.target.value)||0; renderAll(); });
+  $('#ed-bseuil').addEventListener('input', function(e){ r.blindageSeuil=parseFloat(e.target.value)||1.30; renderAll(); });
+  $('#ed-bcm').addEventListener('input', function(e){ r.blindageCm=parseFloat(e.target.value)||0; renderAll(); });
+  const mg=$('#ed-mode-global'); if(mg) mg.addEventListener('click', function(){ r.enrobMode='global'; renderAll(); });
+  const mi=$('#ed-mode-indiv'); if(mi) mi.addEventListener('click', function(){ r.enrobMode='individuel'; renderAll(); });
+
+  $('#ed-add-extra').addEventListener('click', function(){
+    nextSubId++; r.extras.push({id:nextSubId, gab:r.gab, entraxe:0.4}); renderAll();
+  });
+  $('#ed-add-surl').addEventListener('click', function(){
+    nextSubId++; r.surlargeurs.push({id:nextSubId, largeurCm:30, longueurM:r.qty}); renderAll();
+  });
+  $('#ed-add-chambre').addEventListener('click', function(){
+    nextSubId++; r.chambres.push({id:nextSubId, nom:'Chambre', longueur:1.5, largeur:1.5, profondeur:c.profMoy, surlargeurCm:30}); renderAll();
+  });
+
+  body.querySelectorAll('[data-sub-act]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      const act=btn.getAttribute('data-sub-act'); const sid=Number(btn.getAttribute('data-sub-id'));
+      if(act==='del-extra') r.extras = r.extras.filter(function(x){return x.id!==sid;});
+      if(act==='del-surl') r.surlargeurs = r.surlargeurs.filter(function(x){return x.id!==sid;});
+      if(act==='del-chambre') r.chambres = r.chambres.filter(function(x){return x.id!==sid;});
+      renderAll();
+    });
+  });
+
+  body.querySelectorAll('[data-sub-f]').forEach(function(inp){
+    inp.addEventListener('input', function(){
+      const sid=Number(inp.getAttribute('data-sub-id')); const f=inp.getAttribute('data-sub-f');
+      let target = r.extras.find(function(x){return x.id===sid;});
+      let bucket='extras';
+      if(!target){ target=r.surlargeurs.find(function(x){return x.id===sid;}); bucket='surl'; }
+      if(!target){ target=r.chambres.find(function(x){return x.id===sid;}); bucket='ch'; }
+      if(!target) return;
+      if(bucket==='extras'){
+        if(f==='materiau'||f==='dn'){
+          const curMat = f==='materiau'? inp.value.trim() : gabaritOf(target.gab).materiau;
+          const curDn = f==='dn'? (parseFloat(inp.value)||200) : gabaritOf(target.gab).dn;
+          const gab = findOrCreateGabarit(curMat||'PVC', curDn);
+          target.gab = gab.id;
+        } else target[f] = parseFloat(inp.value)||0;
+      } else if(bucket==='surl'){ target[f] = parseFloat(inp.value)||0; }
+      else { target[f] = (f==='nom') ? inp.value : (parseFloat(inp.value)||0); }
+      // live recompute but keep focus
+      const active=document.activeElement; const selStart=active&&active.selectionStart;
+      const wasSid=active&&active.getAttribute('data-sub-id'); const wasF=active&&active.getAttribute('data-sub-f');
+      renderAll();
+      if(wasSid&&wasF){ const sel=document.querySelector('[data-sub-id="'+wasSid+'"][data-sub-f="'+wasF+'"]'); if(sel){ sel.focus(); if(selStart!=null&&sel.setSelectionRange){ try{sel.setSelectionRange(selStart,selStart);}catch(err){} } } }
+    });
+  });
+}
+
+renderAll();
+
+/* ============================================================ PNG EXPORT */
+document.addEventListener('click', function(e){
+  if(e.target.id !== 'btn-export-png') return;
+  const svg = $('#coupe');
+  const w = parseFloat(svg.getAttribute('width'))||700;
+  const h = parseFloat(svg.getAttribute('height'))||300;
+  const PX = 2; /* retina ×2 */
+
+  /* Clone SVG, embed fonts as base64 data URIs so canvas renders text correctly */
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+
+  /* Inline a monospace fallback via style so text doesn't disappear on canvas */
+  const styleEl = document.createElementNS('http://www.w3.org/2000/svg','style');
+  styleEl.textContent = 'text{ font-family: "Courier New", Courier, monospace; }';
+  clone.insertBefore(styleEl, clone.firstChild);
+
+  const svgStr = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([svgStr], {type:'image/svg+xml;charset=utf-8'});
+  const url  = URL.createObjectURL(blob);
+
+  const canvas = document.createElement('canvas');
+  canvas.width  = w * PX;
+  canvas.height = h * PX;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(PX, PX);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+
+  const img = new Image();
+  img.onload = function(){
+    ctx.drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    let name = 'coupe';
+    if(selectedSchemaKey){
+      const parts = selectedSchemaKey.split(':');
+      const row = rows.find(function(x){ return x.id===Number(parts[1]); });
+      if(row) name = 'coupe_'+row.tr.replace(/[^a-zA-Z0-9_\-]/g,'_');
+    }
+    /* Add tronçon name + date as title in PNG */
+    ctx.font = 'bold 11px "Courier New"';
+    ctx.fillStyle = '#5B5A53';
+    const date = new Date().toLocaleDateString('fr-FR');
+    const meta = ($('#meta-chantier').value||'Chantier')+' · '+name+' · '+date;
+    ctx.fillText(meta, 8/PX, (h-6));
+    const a = document.createElement('a');
+    a.download = name+'.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  img.onerror = function(){
+    /* fallback: offer SVG download */
+    URL.revokeObjectURL(url);
+    const svgBlob = new Blob([svgStr], {type:'image/svg+xml'});
+    const svgUrl  = URL.createObjectURL(svgBlob);
+    const a = document.createElement('a');
+    a.download = 'coupe.svg';
+    a.href = svgUrl;
+    a.click();
+  };
+  img.src = url;
+});
+</script>
+</body>
+</html>
